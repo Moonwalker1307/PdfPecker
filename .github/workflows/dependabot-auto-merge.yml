@@ -4,10 +4,11 @@
 # main; see CONFIG.md.
 name: Dependabot auto-merge
 
-# pull_request_target runs this file as it is on main, with a token that can merge. It never checks out or runs the
-# pull request's code.
+# GitHub blocks pull_request_target in public repositories by default since 2026-12-02, so this runs on pull_request,
+# as GitHub's own Dependabot example does. A Dependabot pull request gets a token with the permissions the job asks
+# for; a fork's pull request never reaches the job. It never checks out or runs the pull request's code.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
