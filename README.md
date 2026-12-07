@@ -116,7 +116,7 @@ Two settings in the calling project matter more than anything in the library:
 - **Server garbage collection for conversions on many threads.** A conversion allocates a few hundred kilobytes to a
   few megabytes, so on many cores the garbage collector sets the pace. ASP.NET Core apps use the server collector
   already; a console app or worker service gets the workstation collector unless its project file has
-  `<ServerGarbageCollector>true</ServerGarbageCollector>`. On an 18-core machine that gave nine times the documents
+  `<ServerGarbageCollection>true</ServerGarbageCollection>`. On an 18-core machine that gave nine times the documents
   per second.
 - **ReadyToRun for processes that make one PDF and exit.** Nearly all of the first conversion in a process is the
   runtime compiling the library's code. Publishing the app with `<PublishReadyToRun>true</PublishReadyToRun>` compiles
