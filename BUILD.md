@@ -43,9 +43,7 @@ dotnet run --project samples/PdfPecker.Razor.Sample -c Release -- output    # wr
 ## Target frameworks
 
 The libraries and tests target `net10.0` and `net11.0`. 1.25.0 was the last release with `net8.0` and `net9.0`
-(Microsoft ended support for both on 10 November 2026), so code no longer needs a .NET 8 path. Until the API baseline
-is a release without them, `Directory.Build.props` tells package validation to leave the baseline's `net8.0` and
-`net9.0` folders out of the comparison.
+(Microsoft ended support for both on 10 November 2026), so code no longer needs a .NET 8 path.
 
 The next .NET is tried before it ships: `-p:PreviewTargetFramework=net12.0` adds it as an extra target to the library
 and tests, and `.github/workflows/dotnet-preview.yml` builds and tests that on the latest .NET 12 preview SDK once one
