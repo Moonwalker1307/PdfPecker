@@ -1172,8 +1172,7 @@ internal sealed partial class LayoutEngine
     /// The most boxes kept whole that a box on pages can be nested in and still move to the next page. A box that
     /// crosses a page boundary is laid out where it is and again on the next page, and each time the boxes kept whole
     /// inside it that cross one do the same, so the work grew by more than half with each level of them; deeper boxes
-    /// break where they fall. Tables nested in tables take the same limit: one whose header does not fit moves to the
-    /// next page and lays out the tables in it again, which doubled the work with each level.
+    /// break where they fall.
     /// </summary>
     private const int MaxKeptWholeNestingOnPages = 12;
 

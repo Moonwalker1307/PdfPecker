@@ -902,11 +902,11 @@ public class HostileInputTests
         // Found by the fuzzer: target html, timeout-d2edd0b0. Nineteen tables, each in the header of the one around
         // it, ended in a header of 514 empty rows, taller than a page. Each table's header crossed the page end, so the
         // table moved to the next page and laid out the tables in it again, which did the same: the work doubled per
-        // level, to 3.8 GB and 6 s.
-        var html = Repeat("<table><thead><tr><th>Language\n", 16) + "<table><thead>" + Repeat("<tr>", 514);
+        // level, times the rows of the innermost header: 3.8 GB and 6 s, and more with 72 tables and 8,000 rows.
+        var html = Repeat("<table><thead><tr><th>Language\n", 16) + "<table><thead>" + Repeat("<tr>", 2000);
         var (pdf, allocated) = Allocating(() => Bounded(html));
         AssertStructurallyValid(pdf);
-        Assert.InRange(allocated, 0, 300L << 20);
+        Assert.InRange(allocated, 0, 100L << 20);
     }
 
     [Fact]
