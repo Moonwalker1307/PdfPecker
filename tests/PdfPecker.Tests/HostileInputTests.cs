@@ -880,18 +880,6 @@ public class HostileInputTests
     }
 
     [Fact]
-    public void Grids_nested_until_their_widths_overflow_paint_borders_at_finite_positions()
-    {
-        // Found by the fuzzer: target html, exception-b889eeb4. Each grid of two fr columns is twice as wide as its
-        // widest item at max-content, so 128 nested ones measured at an unbounded width overflowed the float. Its fr
-        // columns then shared infinite space, the second column started at infinity, and the rule painted in it reached
-        // its corners at NaN, where Math.Sign threw ArithmeticException.
-        var html = "<style>.g { display: grid; grid-template-columns: 1fr 1fr }</style>"
-                   + Repeat("<div class=g>grid<div></div>", 130) + "<hr>";
-        AssertStructurallyValid(Bounded(html));
-    }
-
-    [Fact]
     public void Columns_in_a_row_split_above_a_repeated_footer_end_with_their_content()
     {
         // Found by the fluent fuzzer: seed 1351569302, case 8076448. Columns in a cell of a table row split across
@@ -903,9 +891,28 @@ public class HostileInputTests
                    + ".cols{column-count:2;column-gap:0} .b{border:68.8641pt solid} .foot{border:116.2236pt solid}</style>"
                    + "<table><tbody><tr><td><div class=flex><div><div class=pad><div class=cols><div class=b>x</div></div></div></div></div></td></tr></tbody>"
                    + "<tfoot><tr><td class=foot>foot</td></tr></tfoot></table>";
+    public void Flex_rows_with_percentage_heights_nested_deep_lay_out_each_row_once()
+    {
+        // Found by the fuzzer: target html, timeout-d2edd0b0. Each flex row with a percentage height inside a page of
+        // definite height was laid out once at its content height and again at its percentage height, so each level
+        // of nesting doubled the work of the levels inside it until the relayout budget ran out: 1.5 GB and 7 s.
+        var html = "<style>html, body, .page { height: 100% } .row { display: flex; height: 35%; margin-top: 4mm; border: 1pt solid }</style>"
+                   + "<div class=page>" + Repeat("<div class=row>", 250) + "x";
         var (pdf, allocated) = Allocating(() => Bounded(html));
         AssertStructurallyValid(pdf);
         Assert.InRange(allocated, 0, 100L << 20);
+    }
+
+    [Fact]
+    public void Grids_nested_until_their_widths_overflow_paint_borders_at_finite_positions()
+    {
+        // Found by the fuzzer: target html, exception-b889eeb4. Each grid of two fr columns is twice as wide as its
+        // widest item at max-content, so 128 nested ones measured at an unbounded width overflowed the float. Its fr
+        // columns then shared infinite space, the second column started at infinity, and the rule painted in it reached
+        // its corners at NaN, where Math.Sign threw ArithmeticException.
+        var html = "<style>.g { display: grid; grid-template-columns: 1fr 1fr }</style>"
+                   + Repeat("<div class=g>grid<div></div>", 130) + "<hr>";
+        AssertStructurallyValid(Bounded(html));
     }
 
     [Fact]
