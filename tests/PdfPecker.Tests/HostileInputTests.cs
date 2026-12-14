@@ -897,6 +897,19 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void Tables_nested_in_headers_taller_than_a_page_stay_bounded()
+    {
+        // Found by the fuzzer: target html, timeout-d2edd0b0. Nineteen tables, each in the header of the one around
+        // it, ended in a header of 514 empty rows, taller than a page. Each table's header crossed the page end, so the
+        // table moved to the next page and laid out the tables in it again, which did the same: the work doubled per
+        // level, times the rows of the innermost header: 3.8 GB and 6 s, and more with 72 tables and 8,000 rows.
+        var html = Repeat("<table><thead><tr><th>Language\n", 16) + "<table><thead>" + Repeat("<tr>", 2000);
+        var (pdf, allocated) = Allocating(() => Bounded(html));
+        AssertStructurallyValid(pdf);
+        Assert.InRange(allocated, 0, 100L << 20);
+    }
+
+    [Fact]
     public void Grids_nested_until_their_widths_overflow_paint_borders_at_finite_positions()
     {
         // Found by the fuzzer: target html, exception-b889eeb4. Each grid of two fr columns is twice as wide as its

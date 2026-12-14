@@ -828,8 +828,10 @@ internal sealed partial class LayoutEngine
         // header, rather than leaving the header (and the footer) behind on their own.
         // In columns, a table nested deeper than a box kept whole may be (see MaxKeptWholeNesting) moves neither whole
         // nor by row to the next column: each level laid the levels inside it out again for every column it tried, and
-        // balancing repeated that for each height, so the work grew with the cube of the depth.
-        bool mayMove = _tableDepth < MaxKeptWholeNesting || _grid is not ColumnGrid;
+        // balancing repeated that for each height, so the work grew with the cube of the depth. On pages too: a table
+        // whose header crosses the page end moves whole and lays out the tables in it again, which doubled the work
+        // per level, times the rows of the innermost header.
+        bool mayMove = _tableDepth < MaxKeptWholeNesting;
         m.MayMoveTable = mayMove && _paginate && !AtPageTop(startY);
         _tableDepth++;
         // Collapsed borders belong to the cells, which are not cloned.
