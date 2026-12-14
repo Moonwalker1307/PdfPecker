@@ -903,6 +903,9 @@ public class HostileInputTests
         var (pdf, allocated) = Allocating(() => Bounded(html));
         AssertStructurallyValid(pdf);
         Assert.InRange(allocated, 0, 30L << 20);
+    }
+
+    [Fact]
     public void Flex_rows_with_percentage_heights_nested_deep_lay_out_each_row_once()
     {
         // Found by the fuzzer: target html, timeout-d2edd0b0. Each flex row with a percentage height inside a page of
