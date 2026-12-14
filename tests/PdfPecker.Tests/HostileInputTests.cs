@@ -892,6 +892,20 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void Boxes_kept_whole_nested_deep_across_pages_stay_bounded()
+    {
+        // Found by the fuzzer: target html, timeout-b4187992. A hundred boxes kept whole, each a little lower than the
+        // one around it, crossed the page end. Each was laid out where it was and again on the next page, with the
+        // boxes inside it doing the same, so the work grew by more than half per level until the relayout budget ran
+        // out: 2 GB and 6 s.
+        var html = "<style>@page { size: 148mm 105mm; margin: 10mm } .tall { height: 72mm; border: 0.5pt solid; padding: 3pt; break-inside: avoid }</style>"
+                   + "<h1>Kept whole</h1><p>Text before the boxes.</p>" + Repeat("<div class=tall>This page", 40);
+        var (pdf, allocated) = Allocating(() => Bounded(html));
+        AssertStructurallyValid(pdf);
+        Assert.InRange(allocated, 0, 30L << 20);
+    }
+
+    [Fact]
     public void Flex_rows_with_percentage_heights_nested_deep_lay_out_each_row_once()
     {
         // Found by the fuzzer: target html, timeout-d2edd0b0. Each flex row with a percentage height inside a page of

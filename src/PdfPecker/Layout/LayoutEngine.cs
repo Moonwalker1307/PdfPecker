@@ -1168,6 +1168,14 @@ internal sealed partial class LayoutEngine
     /// </summary>
     private const int MaxKeptWholeNesting = 8;
 
+    /// <summary>
+    /// The most boxes kept whole that a box on pages can be nested in and still move to the next page. A box that
+    /// crosses a page boundary is laid out where it is and again on the next page, and each time the boxes kept whole
+    /// inside it that cross one do the same, so the work grew by more than half with each level of them; deeper boxes
+    /// break where they fall.
+    /// </summary>
+    private const int MaxKeptWholeNestingOnPages = 12;
+
     // How deep the first children of a box are searched for a forced break that becomes the box's own.
     private const int MaxBreakPropagationDepth = 32;
 
@@ -1217,7 +1225,7 @@ internal sealed partial class LayoutEngine
         if (!table) _childPageBox = pages;
         // A box scaled to fit is drawn whole, so like a box kept whole it goes to the next page rather than across.
         bool avoidInside = s.AvoidBreakInside || s.ScaleToFit || s.AvoidColumnBreakInside && _grid is ColumnGrid;
-        bool movable = _avoidDepth < MaxKeptWholeNesting || _grid is not ColumnGrid;
+        bool movable = _avoidDepth < (_grid is ColumnGrid ? MaxKeptWholeNesting : MaxKeptWholeNestingOnPages);
         if (avoidInside) _avoidDepth++;
         bool edges = !table && _paginate && _grid is not ColumnGrid && KeepsEdgesWithContent(e);
         // The box's layout stops at its first content when that lands on a later page: the box then goes there whole.
