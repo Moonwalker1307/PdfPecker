@@ -892,6 +892,23 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void Columns_in_a_row_split_above_a_repeated_footer_end_with_their_content()
+    {
+        // Found by the fluent fuzzer: seed 1351569302, case 8076448. Columns in a cell of a table row split across
+        // pages above a thick repeated footer took the footer's room off every column, as the column's fragment number
+        // stands for the page inside them. No column then had room, and a line moved on through millions of them:
+        // 3.6 GB and 5 s, 29 GB in the fuzzer's own document.
+        var html = "<style>*{box-sizing:border-box} body{margin:0} table{width:100%;table-layout:fixed;border-spacing:0} td{padding:0}"
+                   + "@page{size:1373pt auto;margin:0} .flex{display:flex;flex-wrap:wrap;align-items:center} .pad{padding:20000pt}"
+                   + ".cols{column-count:2;column-gap:0} .b{border:68.8641pt solid} .foot{border:116.2236pt solid}</style>"
+                   + "<table><tbody><tr><td><div class=flex><div><div class=pad><div class=cols><div class=b>x</div></div></div></div></div></td></tr></tbody>"
+                   + "<tfoot><tr><td class=foot>foot</td></tr></tfoot></table>";
+        var (pdf, allocated) = Allocating(() => Bounded(html));
+        AssertStructurallyValid(pdf);
+        Assert.InRange(allocated, 0, 100L << 20);
+    }
+
+    [Fact]
     public void Wrapped_columns_in_a_row_split_below_a_repeated_header_end_with_their_content()
     {
         // Found by the fuzzer: target html, timeout-530035d2. Rows of columns 2em tall, in a cell of a table row split
