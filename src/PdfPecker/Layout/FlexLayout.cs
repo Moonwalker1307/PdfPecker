@@ -309,8 +309,14 @@ internal sealed partial class LayoutEngine
         // Lay out each item at its main size to find its cross size.
         foreach (var it in items)
         {
-            if (it.El != null) it.Box = CaptureBox(it.El, it.OuterMain, shrinkToFit: false, borderW: it.Main, reuse: true);
-            else it.Box = CaptureRun(it.Run!, e, it.Main);
+            if (it.El == null) it.Box = CaptureRun(it.Run!, e, it.Main);
+            // An item with a percentage height of a definite container has that height on its single line, so it is laid
+            // out at it at once. Measured at its content height first, it was laid out again at the percentage height
+            // below, and rows of such items nested in each other doubled the work per level.
+            else if (it.Style.Height.IsPercent && definiteH.HasValue && lines.Count == 1)
+                it.Box = CaptureBox(it.El, it.OuterMain, shrinkToFit: false, borderW: it.Main,
+                    borderH: it.Style.Height.Resolve(definiteH.Value) + (it.Style.BorderBox ? 0 : VerticalFrame(it.Style, w)), reuse: true);
+            else it.Box = CaptureBox(it.El, it.OuterMain, shrinkToFit: false, borderW: it.Main, reuse: true);
         }
 
         // Cross sizes of the lines.
