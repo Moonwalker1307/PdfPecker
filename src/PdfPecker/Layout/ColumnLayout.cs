@@ -697,6 +697,12 @@ internal sealed partial class LayoutEngine
         bool savedCapturing = _capturing;
         float savedRight = _lastBoxRight;
         var savedNotes = _columnNotes;
+        // The rows of columns were measured on the pages, where a table row split across them already left the room of
+        // the header and footer repeated around it. Inside the columns the page number is the column's fragment number,
+        // so left in place that room came off every column again: columns shorter than the footer held nothing, and a
+        // line moved on through millions of them looking for room.
+        var savedSplitRow = _splitRow;
+        if (grid != null) _splitRow = null;
         var savedFloats = EnterFormattingContext();
         var boundary = _boundaryPool.TryPop(out var pooled) ? pooled : new CbFrame { Boundary = true };
         _frames.Add(boundary);
@@ -747,6 +753,7 @@ internal sealed partial class LayoutEngine
             _capturing = savedCapturing;
             _lastBoxRight = savedRight;
             _columnNotes = savedNotes;
+            _splitRow = savedSplitRow;
             _flowRange = null;
             _flowResume = null;
             _flowMarks = null;
