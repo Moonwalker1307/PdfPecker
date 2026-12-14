@@ -892,6 +892,19 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void Flex_rows_with_percentage_heights_nested_deep_lay_out_each_row_once()
+    {
+        // Found by the fuzzer: target html, timeout-d2edd0b0. Each flex row with a percentage height inside a page of
+        // definite height was laid out once at its content height and again at its percentage height, so each level
+        // of nesting doubled the work of the levels inside it until the relayout budget ran out: 1.5 GB and 7 s.
+        var html = "<style>html, body, .page { height: 100% } .row { display: flex; height: 35%; margin-top: 4mm; border: 1pt solid }</style>"
+                   + "<div class=page>" + Repeat("<div class=row>", 250) + "x";
+        var (pdf, allocated) = Allocating(() => Bounded(html));
+        AssertStructurallyValid(pdf);
+        Assert.InRange(allocated, 0, 100L << 20);
+    }
+
+    [Fact]
     public void Wrapped_columns_in_a_row_split_below_a_repeated_header_end_with_their_content()
     {
         // Found by the fuzzer: target html, timeout-530035d2. Rows of columns 2em tall, in a cell of a table row split
