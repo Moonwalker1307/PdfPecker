@@ -166,6 +166,9 @@ internal sealed partial class PdfFormEditor
         if (drawnWidgets.Count == 0) return null;
 
         var result = new Dictionary<int, PdfStream>();
+        // Overlay objects are copied once and shared: a damaged file can refer to the same object many times over,
+        // which copied afresh each time grows exponentially with the depth of the references.
+        var copies = new Dictionary<int, PdfObject?>();
         foreach (var w in drawnWidgets)
         {
             if (!_changed.TryGetValue(w.Num, out var c) || c.Obj is not PdfDict wd) continue;
@@ -175,33 +178,41 @@ internal sealed partial class PdfFormEditor
                 string? state = Nm(wd, "AS");
                 normal = state != null ? R(states[state]) : null;
             }
-            if (normal is PdfStream stream && Direct(stream, 0) is PdfStream direct) result[w.Num] = direct;
+            if (normal is PdfStream stream && Direct(stream, 0, copies) is PdfStream direct) result[w.Num] = direct;
         }
         return result.Count > 0 ? result : null;
     }
 
     /// <summary>A copy of <paramref name="o"/> with every reference to an overlay object replaced by that object.</summary>
-    private PdfObject Direct(PdfObject o, int depth)
+    private PdfObject Direct(PdfObject o, int depth, Dictionary<int, PdfObject?> copies)
     {
         if (depth > MaxDepth) return PdfNull.Instance;
         switch (o)
         {
             case PdfRef r when _changed.TryGetValue(r.Num, out var c):
-                return Direct(c.Obj, depth + 1);
+            {
+                // A null entry marks an object still being copied, so a reference cycle ends as null.
+                if (copies.TryGetValue(r.Num, out var done)) return done ?? PdfNull.Instance;
+                _cancel.ThrowIfCancellationRequested();
+                copies[r.Num] = null;
+                var copy = Direct(c.Obj, depth + 1, copies);
+                copies[r.Num] = copy;
+                return copy;
+            }
             case PdfStream s:
             {
                 var entries = new Dictionary<string, PdfObject>(StringComparer.Ordinal);
-                foreach (var (k, v) in s.Entries) entries[k] = Direct(v, depth + 1);
+                foreach (var (k, v) in s.Entries) entries[k] = Direct(v, depth + 1, copies);
                 return new PdfStream(entries, s.RawData);
             }
             case PdfDict d:
             {
                 var copy = new PdfDict(new Dictionary<string, PdfObject>(StringComparer.Ordinal));
-                foreach (var (k, v) in d.Entries) copy.Entries[k] = Direct(v, depth + 1);
+                foreach (var (k, v) in d.Entries) copy.Entries[k] = Direct(v, depth + 1, copies);
                 return copy;
             }
             case PdfArray a:
-                return new PdfArray(a.Items.Select(i => Direct(i, depth + 1)).ToList());
+                return new PdfArray(a.Items.Select(i => Direct(i, depth + 1, copies)).ToList());
             default:
                 return o;
         }
