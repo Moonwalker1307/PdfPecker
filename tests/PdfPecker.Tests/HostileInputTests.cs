@@ -2769,6 +2769,32 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void A_drawn_field_whose_fonts_refer_to_its_own_appearance_is_copied_once()
+    {
+        // Found by the fuzzer: pdf-text, pdf-render and the other PDF reading targets, timeout-d0d017cf. The fonts of
+        // the field's stored appearance name object 8, which the file lacks. Drawing the field adds a font (7) and a
+        // new appearance, which takes number 8, so its resources refer to it. Copying the drawn appearance followed
+        // each of those references afresh, three at every level of the nested font dictionaries, which took minutes
+        // and did not notice cancellation.
+        var fonts = new StringBuilder("<< /Helv 5 0 R");
+        for (int i = 0; i < 30; i++) fonts.Append(" /F1 8 0 R /F2 8 0 R /F3 8 0 R /F <<");
+        fonts.Append(Repeat(" >>", 31));
+        var pdf = SimplePdf(new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /NeedAppearances true >> >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Annots [4 0 R] >>",
+            "<< /FT /Tx /Type /Annot /Subtype /Widget /T (t) /V (text) /DA (/Helv 12 Tf 0 g) /Rect [10 10 110 30] /P 3 0 R /AP << /N 6 0 R >> >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Resources << /Font " + fonts + " >> /Length 0 >>\nstream\n\nendstream",
+        });
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Contains("text", Bounded(() => PdfText.Extract(pdf)), StringComparison.Ordinal);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed}");
+    }
+
+    [Fact]
     public void Long_field_names_repeated_over_many_kids_stay_bounded()
     {
         // Each kid's fully qualified name repeats its parent's, so a two-megabyte name over a thousand kids made two
