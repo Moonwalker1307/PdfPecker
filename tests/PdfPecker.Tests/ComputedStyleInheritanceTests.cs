@@ -26,6 +26,8 @@ public class ComputedStyleInheritanceTests
         "_typography", "_decoration", "_svgPaint",
         // The font depends only on inherited properties, so the parent's cached font is the child's too.
         "_font",
+        // Copied, and checked against the style's own feature values before it is used.
+        "_featureKey",
         // Copied, but only read when vertical-align is a length, which the child resets.
         "VerticalAlignLength",
         // Copied, and recomputed by the cascade for every box.

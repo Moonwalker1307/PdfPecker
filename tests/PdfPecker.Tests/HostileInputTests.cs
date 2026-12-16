@@ -910,6 +910,19 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void A_font_variant_as_long_as_a_page_of_text_is_looked_up_once_per_style()
+    {
+        // Found by the fuzzer: target html, timeout-b4187992. An unclosed quote turned the rest of a document into the
+        // value of font-variant-numeric in a style attribute. Text layout looked the OpenType feature key up on every
+        // measurement, hashing the 112,000-character value each time: 7.5 s for a table in balanced columns.
+        var html = "<p style=\"font-variant-numeric: tabular-nums " + new string('x', 100_000) + "\">" + Repeat("word ", 10_000) + "</p>";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        AssertStructurallyValid(Bounded(html));
+        watch.Stop();
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
     public void Grids_nested_until_their_widths_overflow_paint_borders_at_finite_positions()
     {
         // Found by the fuzzer: target html, exception-b889eeb4. Each grid of two fr columns is twice as wide as its

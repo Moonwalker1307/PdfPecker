@@ -426,7 +426,7 @@ internal sealed partial class ComputedStyle
             // font-variant-alternates goes in as feature settings before font-feature-settings, which win over it.
             var settings = FontVariantAlternates is { } alternates ? alternates.Settings(FontFamilyName, FontFeatureSettings) : FontFeatureSettings;
             if ((FontVariantNumeric != null || settings != null || FontVariantEastAsian != null || FontVariantPosition != null || SmallCaps != 0)
-                && FontFeatures.Key(FontVariantNumeric, settings, FontVariantEastAsian, FontVariantPosition, SmallCaps) is { } features)
+                && FeatureKey(settings) is { } features)
                 f = f.WithFeatures(features);
             if (NoKerning) f = f.WithoutKerning();
             // Chrome leaves out contextual alternates when letter-spacing is set, as it does the optional ligatures,
@@ -435,6 +435,25 @@ internal sealed partial class ComputedStyle
             return NoLigatures || LetterSpacing != 0 ? f.WithoutLigatures() : f;
         }
     }
+
+    private FeatureKeyCache? _featureKey;
+
+    /// <summary>
+    /// The key of the style's OpenType features. Text layout asks for the font on every measurement, and looking the key
+    /// up hashes the declared values each time, which took seconds for a value as long as a page of text; the key is
+    /// kept for as long as the style holds the same values.
+    /// </summary>
+    private string? FeatureKey(string? settings)
+    {
+        if (_featureKey is { } c && ReferenceEquals(c.Numeric, FontVariantNumeric) && ReferenceEquals(c.Settings, settings)
+            && ReferenceEquals(c.EastAsian, FontVariantEastAsian) && ReferenceEquals(c.Position, FontVariantPosition) && c.SmallCaps == SmallCaps)
+            return c.Key;
+        var key = FontFeatures.Key(FontVariantNumeric, settings, FontVariantEastAsian, FontVariantPosition, SmallCaps);
+        _featureKey = new FeatureKeyCache(FontVariantNumeric, settings, FontVariantEastAsian, FontVariantPosition, SmallCaps, key);
+        return key;
+    }
+
+    private sealed record FeatureKeyCache(string? Numeric, string? Settings, string? EastAsian, string? Position, int SmallCaps, string? Key);
 
     // The font before OpenType features, ligatures and kerning are applied.
     private TextFont BaseFont => _font ??= Fonts == null ? StandardFor() : Fonts.Resolve(FontFamilyName, FontFamily, FontWeight, Italic,
