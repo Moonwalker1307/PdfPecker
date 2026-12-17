@@ -923,6 +923,24 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void A_jpeg_with_hundreds_of_frame_headers_allocates_its_coefficients_once()
+    {
+        // Found by the fuzzer: target image-to-pixels, timeout-53278b52. A JPEG repeated its frame header for a
+        // 2199 x 40961 CMYK image about 200 times, and each header allocated the coefficients of the whole image again:
+        // over 100 GB before the file ran out without a scan.
+        var jpeg = new List<byte> { 0xFF, 0xD8 };
+        byte[] frame = [0xFF, 0xC0, 0, 20, 8, 0x0F, 0xA0, 0x0F, 0xA0, 4, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 4, 0x11, 0];
+        for (int i = 0; i < 200; i++) jpeg.AddRange(frame);
+        var image = jpeg.ToArray();
+        var (_, allocated) = Allocating(() =>
+        {
+            try { return ImageToPixels.Convert(image).Width; }
+            catch (InvalidDataException) { return 0; }
+        });
+        Assert.InRange(allocated, 0, 1L << 30);
+    }
+
+    [Fact]
     public void Grids_nested_until_their_widths_overflow_paint_borders_at_finite_positions()
     {
         // Found by the fuzzer: target html, exception-b889eeb4. Each grid of two fr columns is twice as wide as its

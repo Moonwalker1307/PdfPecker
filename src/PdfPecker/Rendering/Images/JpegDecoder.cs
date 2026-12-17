@@ -114,6 +114,9 @@ internal sealed partial class JpegDecoder
                     ReadHuffmanTables(body, segmentEnd);
                     break;
                 case BaselineFrame or ExtendedFrame or ProgressiveFrame:
+                    // An image has one frame, and libjpeg stops at a second header. Each header allocates the
+                    // coefficients of the whole image, so hundreds of them took gigabytes before any scan was read.
+                    if (frame) throw new InvalidDataException("A second JPEG frame header.");
                     _progressive = marker == ProgressiveFrame;
                     ReadFrameHeader(body);
                     frame = true;
