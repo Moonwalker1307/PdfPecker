@@ -923,6 +923,28 @@ public class HostileInputTests
     }
 
     [Fact]
+    public void Hundreds_of_copies_of_one_rule_are_matched_once()
+    {
+        // Found by the fuzzer: target html, timeout-ef577db1. A style sheet repeated one td rule 738 times over a row
+        // of 7,900 cells, and every cell collected, sorted and compared the declarations of every copy, in each of two
+        // style passes. A rule that a later one repeats changes no style, so the index keeps only the last copy.
+        var sheet = new Stylesheet { ShareDeclarations = true };
+        CssParser.ParseStylesheet(Repeat("td { border: 1px : 12px sans-serif } p { color: red }\n", 700) + "td { padding: 3px }", sheet);
+        var index = new RuleIndex(sheet);
+        Assert.Equal(2, index.ByTag["td"].Count);
+        Assert.Single(index.ByTag["p"]);
+
+        var options = new PdfOptions { CreationDate = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero) };
+        var cells = "<table><tr>" + Repeat("<td>", 2000) + "</tr></table>";
+        var once = HtmlToPdf.Convert("<style>td { border: 1px solid; padding: 3px } td { border: 2px solid }</style>" + cells, options);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var repeated = Bounded("<style>" + Repeat("td { border: 1px solid; padding: 3px } td { border: 2px solid }\n", 700) + "</style>" + cells, options);
+        watch.Stop();
+        Assert.Equal(once, repeated);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
     public void A_jpeg_with_hundreds_of_frame_headers_allocates_its_coefficients_once()
     {
         // Found by the fuzzer: target image-to-pixels, timeout-53278b52. A JPEG repeated its frame header for a
