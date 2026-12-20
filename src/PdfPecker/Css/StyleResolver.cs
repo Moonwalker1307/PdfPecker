@@ -13,7 +13,32 @@ internal sealed class RuleIndex
     public readonly List<StyleRule> Universal = new();
     public readonly RuleIndex? PseudoElements; // rules for ::before and ::after, matched against their host
 
-    public RuleIndex(Stylesheet sheet) : this(sheet.Rules, pseudo: false) { }
+    public RuleIndex(Stylesheet sheet) : this(WithoutRepeats(sheet.Rules), pseudo: false) { }
+
+    /// <summary>
+    /// The rules without those that a later rule repeats: the same selector and declarations, in the same layer,
+    /// @container and @scope blocks. The later rule wins wherever the earlier one applies, with the same values, so the
+    /// earlier one changes no style; but every element it matches would still collect, sort and compare its declarations,
+    /// which made a sheet of hundreds of copies of one rule cost seconds. Shared style sheets give equal selector and
+    /// declaration texts one object, so the comparison is by reference.
+    /// </summary>
+    private static List<StyleRule> WithoutRepeats(List<StyleRule> rules)
+    {
+        if (rules.Count < 2) return rules;
+        var later = new HashSet<(Selector, Declaration[], CascadeLayer?, ContainerQuery[]?, ScopeRule?)>();
+        var repeated = new bool[rules.Count];
+        bool any = false;
+        for (int i = rules.Count - 1; i >= 0; i--)
+        {
+            var r = rules[i];
+            if (!later.Add((r.Selector, r.Declarations, r.Layer, r.Containers, r.Scope))) repeated[i] = any = true;
+        }
+        if (!any) return rules;
+        var kept = new List<StyleRule>(rules.Count);
+        for (int i = 0; i < rules.Count; i++)
+            if (!repeated[i]) kept.Add(rules[i]);
+        return kept;
+    }
 
     private RuleIndex(IEnumerable<StyleRule> rules, bool pseudo)
     {
