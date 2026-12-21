@@ -5400,6 +5400,23 @@ public class JpxLengthTests
         Assert.Null(Decode(cs[..sot]));
     }
 
+    [Theory]
+    [InlineData(47, true)]
+    [InlineData(32 * 200, true)]
+    [InlineData(32 * 200 + 1, false)]
+    [InlineData(1_572_911, false)]
+    public void Codestream_with_tile_parts_for_almost_none_of_its_tiles_decodes_to_nothing(int height, bool decodes)
+    {
+        // Fuzz run 139: a main header for an image 61 samples wide and 1,572,911 tall in 33,466 tiles, and a tile-part
+        // for one of them. The rest of the image was blank, and composing and extracting it as a PNG took seconds. The
+        // fixture's four tiles of 32 x 32 still decode while they are at least one in a hundred of the image's tiles.
+        var cs = Codestream();
+        int siz = IndexOf(cs, 0xFF, 0x51);
+        BinaryPrimitives.WriteInt32BigEndian(cs.AsSpan(siz + 10), height); // Ysiz
+        var image = Decode(cs);
+        Assert.Equal(decodes, image != null);
+    }
+
     private static PdfPecker.Rendering.Images.JpxImage? Decode(byte[] data)
     {
         var task = Task.Run(() => PdfPecker.Rendering.Images.JpxDecoder.Decode(data));

@@ -82,12 +82,21 @@ internal sealed partial class JpxDecoder
     private float[][] _buffers = Array.Empty<float[]>();
 
     /// <summary>
-    /// Decodes every tile. Returns false when none could be decoded, or when the codestream has no tile-parts: such an
-    /// image has nothing to show, and a blank image of the size its header claims can take seconds to compose.
+    /// An image whose codestream has tile-parts for fewer than one in this many of its tiles is not decoded. A file cut
+    /// short keeps the tiles it has as long as they are a fair part of the image; 6 KB that claimed 33,000 tiles of a
+    /// 96-megapixel image and held one took seconds to extract.
+    /// </summary>
+    private const int MinTileShare = 100;
+
+    /// <summary>
+    /// Decodes every tile. Returns false when none could be decoded, or when the codestream has tile-parts for fewer
+    /// than one in <see cref="MinTileShare"/> of its tiles, none included: such an image is almost all blank, and a blank
+    /// image of the size its header claims can take seconds to compose, convert and encode.
     /// </summary>
     private bool DecodeTiles()
     {
         if (_main.Style == null || _main.Quantization == null) return false;
+        if ((long)_tileOrder.Count * MinTileShare < (long)TilesAcross * TilesDown) return false;
         bool any = false;
         foreach (var tile in _tileOrder)
         {
