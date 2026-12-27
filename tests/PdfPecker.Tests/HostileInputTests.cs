@@ -5063,6 +5063,19 @@ public class Jbig2SymbolDictionaryTests
     }
 
     [Fact]
+    public void Height_classes_past_the_end_of_the_data_stop()
+    {
+        // Fuzz run 145, jbig2 timeout-d0d017cf: an arithmetic-coded symbol dictionary whose data ran out before its
+        // symbols did. Past the end, each height class ended before its first symbol, so the classes went on forever
+        // without adding a symbol, and the end of the data was checked only once a symbol was decoded.
+        var input = Convert.FromBase64String(
+            "oAAAAGQAAABUAAAAAAABAAAAAAAAAEn/AAP/AAAABwAAAAc/ujOXOp1/yECVwTSzWpzd/aLfvX5cln5BQxIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlsAcGR5xzro2VgipXNRNp9J7nPm0M1KnKDp/St3/pnEvbrGRQa2VyCKqYcET/rAAAAAIwAAEAAAATAAAAoAAAAGQAAAAAAAAAAAAAAAAAAAMGIAEBAAAAPwAAAKAAAABkAAAAAAAAAAAAABL/////AAAACZ5ZN/qArlrs2KUmQ2gUo9Y8bcbJZZHMbyIIDbUYBKbSox//rAAAAAQxAAEAAAAA");
+        int width = BitConverter.ToInt32(input, 0), height = BitConverter.ToInt32(input, 4), globals = BitConverter.ToInt32(input, 8);
+        var ex = Record.Exception(() => Bounded(() => Jbig2Decoder.Decode(input[(12 + globals)..], input[12..(12 + globals)], width, height)));
+        Assert.True(ex is null or InvalidDataException, ex?.ToString());
+    }
+
+    [Fact]
     public void Refined_instance_of_a_huffman_aggregate_with_damaged_data_fails_cleanly()
     {
         var input = Convert.FromBase64String(RefinedAggregateInstance);
