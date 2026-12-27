@@ -215,6 +215,9 @@ internal sealed partial class Jbig2Decoder
         int height = 0;
         while (dict.DecodedCount(symbols) < dict.NewCount)
         {
+            // A height class can end before its first symbol, so past the end of the data the classes would go on
+            // forever, adding nothing, without this check.
+            coder.CheckData();
             if (!coder.TryDecodeInt(coder.Contexts.Iadh, dict.Tables?.Height, out int deltaHeight))
                 throw new InvalidDataException("Bad JBIG2 height class.");
             height += deltaHeight;
