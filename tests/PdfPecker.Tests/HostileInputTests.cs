@@ -5062,17 +5062,42 @@ public class Jbig2SymbolDictionaryTests
         return task.Result;
     }
 
+    // Fuzz run 145, jbig2 timeout-d0d017cf: an arithmetic-coded symbol dictionary (segment 256, 73 bytes, in the globals)
+    // for 7 new symbols whose data runs out before its symbols do.
+    private const string HeightClassesPastTheEnd =
+        "oAAAAGQAAABUAAAAAAABAAAAAAAAAEn/AAP/AAAABwAAAAc/ujOXOp1/yECVwTSzWpzd/aLfvX5cln5BQxIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlsAcGR5xzro2VgipXNRNp9J7nPm0M1KnKDp/St3/pnEvbrGRQa2VyCKqYcET/rAAAAAIwAAEAAAATAAAAoAAAAGQAAAAAAAAAAAAAAAAAAAMGIAEBAAAAPwAAAKAAAABkAAAAAAAAAAAAABL/////AAAACZ5ZN/qArlrs2KUmQ2gUo9Y8bcbJZZHMbyIIDbUYBKbSox//rAAAAAQxAAEAAAAA";
+
     [Fact]
     public void Height_classes_past_the_end_of_the_data_stop()
     {
         // Fuzz run 145, jbig2 timeout-d0d017cf: an arithmetic-coded symbol dictionary whose data ran out before its
         // symbols did. Past the end, each height class ended before its first symbol, so the classes went on forever
         // without adding a symbol, and the end of the data was checked only once a symbol was decoded.
-        var input = Convert.FromBase64String(
-            "oAAAAGQAAABUAAAAAAABAAAAAAAAAEn/AAP/AAAABwAAAAc/ujOXOp1/yECVwTSzWpzd/aLfvX5cln5BQxIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlsAcGR5xzro2VgipXNRNp9J7nPm0M1KnKDp/St3/pnEvbrGRQa2VyCKqYcET/rAAAAAIwAAEAAAATAAAAoAAAAGQAAAAAAAAAAAAAAAAAAAMGIAEBAAAAPwAAAKAAAABkAAAAAAAAAAAAABL/////AAAACZ5ZN/qArlrs2KUmQ2gUo9Y8bcbJZZHMbyIIDbUYBKbSox//rAAAAAQxAAEAAAAA");
+        var input = Convert.FromBase64String(HeightClassesPastTheEnd);
         int width = BitConverter.ToInt32(input, 0), height = BitConverter.ToInt32(input, 4), globals = BitConverter.ToInt32(input, 8);
         var ex = Record.Exception(() => Bounded(() => Jbig2Decoder.Decode(input[(12 + globals)..], input[12..(12 + globals)], width, height)));
         Assert.True(ex is null or InvalidDataException, ex?.ToString());
+    }
+
+    [Fact]
+    public void Empty_height_classes_inside_the_data_stop()
+    {
+        // The dictionary above with 200 KB of bytes added to its data that read as all one bits, as the fill past the
+        // end does, without counting as fill. The settled contexts decode tens of thousands of decisions per byte, so the
+        // data held millions of empty height classes: over a minute, and cancellation was not checked.
+        var input = Convert.FromBase64String(HeightClassesPastTheEnd);
+        int width = BitConverter.ToInt32(input, 0), height = BitConverter.ToInt32(input, 4), globals = BitConverter.ToInt32(input, 8);
+        Assert.Equal(84, globals); // one segment: an 11-byte header and 73 bytes of data
+        const int Pairs = 100_000;
+        var padded = new byte[globals + 2 * Pairs];
+        input.AsSpan(12, globals).CopyTo(padded);
+        BinaryPrimitives.WriteInt32BigEndian(padded.AsSpan(7), 73 + 2 * Pairs);
+        for (int i = globals; i < padded.Length; i += 2) (padded[i], padded[i + 1]) = (0xFF, 0x7F);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var ex = Record.Exception(() => Bounded(() => Jbig2Decoder.Decode(input[(12 + globals)..], padded, width, height)));
+        Assert.True(ex is null or InvalidDataException, ex?.ToString());
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
     }
 
     [Fact]

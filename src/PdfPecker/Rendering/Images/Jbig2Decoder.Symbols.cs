@@ -212,7 +212,7 @@ internal sealed partial class Jbig2Decoder
     private List<Bitmap> DecodeNewSymbols(SymbolDictionary dict, SymbolCoder coder)
     {
         var symbols = new List<Bitmap>(dict.Input);
-        int height = 0;
+        int height = 0, emptyClasses = 0;
         while (dict.DecodedCount(symbols) < dict.NewCount)
         {
             // A height class can end before its first symbol, so past the end of the data the classes would go on
@@ -222,7 +222,13 @@ internal sealed partial class Jbig2Decoder
                 throw new InvalidDataException("Bad JBIG2 height class.");
             height += deltaHeight;
             if (height < 0 || height > MaxSymbolSize) throw new InvalidDataException("Bad JBIG2 symbol height.");
+            int before = symbols.Count;
             DecodeHeightClass(dict, coder, symbols, height);
+            // Inside the data, an arithmetic decoder whose contexts have settled can decode tens of thousands of
+            // decisions from one byte, so a few kilobytes of data held millions of empty classes that took seconds,
+            // ignoring cancellation. Encoders write no empty classes; a dictionary gets as many as it has new symbols.
+            if (symbols.Count == before && ++emptyClasses > dict.NewCount)
+                throw new InvalidDataException("Too many empty JBIG2 height classes.");
         }
         return symbols;
     }
